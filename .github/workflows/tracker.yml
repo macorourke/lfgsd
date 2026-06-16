@@ -1,0 +1,36 @@
+name: Padres Game Notifier
+
+on:
+  schedule:
+    # Every 20 min, 15:00–23:59 UTC (11 AM–7:59 PM ET) — catches day games
+    - cron: '0,20,40 15-23 * * *'
+    # Every 20 min, 00:00–05:59 UTC (8 PM–1:59 AM ET) — evening/west-coast games
+    - cron: '0,20,40 0-5 * * *'
+  workflow_dispatch:
+
+# Only one tracker runs at a time. A new trigger queues behind the running
+# job; it doesn't cancel it (we don't want to drop mid-game notifications).
+concurrency:
+  group: padres-tracker
+  cancel-in-progress: false
+
+jobs:
+  track:
+    name: Track Padres game
+    runs-on: ubuntu-latest
+    timeout-minutes: 350       # hard ceiling; tracker also self-stops at 5h30m
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run tracker
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python tracker.py
